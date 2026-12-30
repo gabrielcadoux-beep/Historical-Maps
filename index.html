@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paris et ses histoires</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<style>
+:root{--email:#17356b;--vert:#2f6b4f;--pierre:#ecebe6;--encre:#1d2230}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 "Source Sans 3",system-ui,sans-serif;background:var(--pierre);color:var(--encre)}
+header{background:var(--email);color:#fff;border:4px double var(--vert);padding:8px 14px;text-align:center}
+h1{font:1.4rem Marcellus,Georgia,serif;margin:0}
+main{display:grid;grid-template-columns:1fr 390px;height:calc(100vh - 56px)}
+aside{overflow:auto;padding:12px}
+nav{display:flex;gap:6px}
+button,input,select{font:inherit;padding:8px;border:1px solid var(--email);border-radius:3px;background:#fff;color:var(--encre)}
+nav button{flex:1}
+button[aria-pressed=true]{background:var(--email);color:#fff}
+label{display:block;margin-top:8px}
+input,select{width:100%}
+article{border-top:1px solid #bbb;padding:10px 0}
+h2{font:1.1rem Marcellus,Georgia,serif;margin:0;cursor:pointer;color:var(--email)}
+a{color:var(--vert)}
+small{display:block}
+@media(max-width:760px){main{display:block;height:auto}#carte{height:58vh}}
+#carte{min-height:320px}
+</style>
+</head>
+<body>
+<header><h1>Paris et ses histoires, 1453–1789</h1></header>
+<main>
+<div id="carte"></div>
+<aside>
+<nav><button id="bp">Paris</button><button id="bf">Vie de François Ier</button></nav>
+<label>Chercher (nom ancien ou actuel)<input id="q" type="search" placeholder="Béthisy, Bastille…"></label>
+<label>Thème<select id="th"></select></label>
+<label>Jusqu’en <b id="an">1789</b><input id="t" type="range" min="1453" max="1789" value="1789"></label>
+<label>Calque<select id="cq"><option value="">Aucun</option><option value="cassini">Carte de Cassini (XVIIIe)</option><option value="em">État-major (1820-1866)</option><option value="ortho">Satellite</option></select></label>
+<label>Opacité du calque<input id="op" type="range" min="0" max="100" value="70"></label>
+<div id="liste" aria-live="polite"></div>
+<details><summary>Méthode, toponymes et lacunes</summary>
+<p>Chaque fiche renvoie à deux sources web concordantes pour le fait. Ce ne sont pas des sources primaires. Les points sont placés à la main, à contrôler sur ALPAGE.</p>
+<div id="topo"></div>
+<p><b>Écartés faute d’une seconde source :</b> entrée de François Ier à Paris (1515), son mariage (1514), le Camp du Drap d’or (1520), Villers-Cotterêts (1539), la première pierre de l’Observatoire (1667).</p>
+<p><b>Lacunes :</b> presque rien sur la vie quotidienne, les femmes, les quartiers périphériques et le XVIIe siècle. Itinéraire du roi à dépouiller dans le <i>Catalogue des actes</i>, tome VIII.</p>
+</details>
+</aside>
+</main>
+<script>
+// Données : [année, date, titre, thème, lat, lon, précision, texte, sources]
+const H='https://www.herodote.net/',W='https://www.worldhistory.org/trans/fr/1-18873/francois-ier/';
+const paris=[
+[1470,'1470','La première presse parisienne','Savoirs',48.8487,2.3431,'bâtiment','L’imprimerie s’installe à la Sorbonne.',[['History of Information','https://historyofinformation.com/detail.php?id=313'],['Wikipedia','https://www.wikipedia.org/wiki/Sorbonne_College']]],
+[1546,'3 août 1546','Supplice d’Étienne Dolet','Justice et religion',48.8500,2.3483,'place','L’imprimeur est brûlé avec ses livres place Maubert.',[['Ville de Paris','https://cdn.paris.fr/paris/2020/09/21/6c33d4363c8c1361e42be101c8d6fa26.pdf'],['EGO, Trèves','https://ego-ploneui.uni-trier.de/en/mediainfo/etienne-dolet-150920131546']]],
+[1559,'30 juin 1559','Le tournoi fatal à Henri II','Pouvoir',48.8546,2.3630,'tronçon de rue','Blessé rue Saint-Antoine, le roi meurt le 10 juillet. Divergence : une source date le tournoi du 29 juin.',[['Hérodote',H+'10_juillet_1559-evenement-15590710.php'],['Wikipedia, Tournelles','https://www.wikipedia.org/wiki/H%C3%B4tel_des_Tournelles']]],
+[1572,'24 août 1572','Meurtre de l’amiral de Coligny','Justice et religion',48.8598,2.3432,'rue disparue, approximatif','Tué chez lui, rue de Béthisy, lors de la Saint-Barthélemy.',[['Musée protestant','https://museeprotestant.org/en/notice/gaspard-de-coligny-1519-1572-2/'],['Wikipedia','https://en.wikipedia.com/wiki/Admiral_Coligny']]],
+[1578,'31 mai 1578','Première pierre du Pont-Neuf','Ville',48.8570,2.3414,'ouvrage','Henri III lance le chantier. Les sources divergent sur l’achèvement (1606 ou 1607).',[['Ville de Paris','https://www.paris.fr/pages/restaure-le-pont-neuf-va-bientot-retrouver-son-eclat-d-antan-17434'],['HMDB','https://www.hmdb.org/m.asp?m=307146']]],
+[1610,'14 mai 1610','Assassinat d’Henri IV','Pouvoir',48.86024,2.34775,'rue','Ravaillac frappe le roi, bloqué rue de la Ferronnerie.',[['Hérodote',H+'14_mai_1610-evenement-16100514.php?resume=1'],['Wikipedia','https://en.wikipedia.org/wiki/Rue_de_la_Ferronnerie']]],
+[1783,'21 novembre 1783','Premier vol humain libre','Savoirs',48.8575,2.2725,'départ, approximatif','Pilâtre de Rozier et d’Arlandes partent de la Muette vers la Butte-aux-Cailles. Distance donnée : 9 ou 12 km.',[['Museum of Flight','https://www.museumofflight.org/Exhibits/montgolfier-brothers'],['Ministère de la Défense','https://archives.defense.gouv.fr/content/download/604785/10170233/file/21_novembre_1783.pdf']]],
+[1789,'14 juillet 1789','Prise de la Bastille','Pouvoir',48.8532,2.3690,'emprise approximative','La forteresse se trouvait près de la rue Saint-Antoine et du boulevard Henri-IV.',[['Ville de Paris','https://www.paris.fr/pages/petites-et-grandes-histoires-de-la-bastille-15995'],['Larousse','https://www.larousse.fr/encyclopedie/divers/wd/107806']]]
+];
+const L1=['Larousse','https://www.larousse.fr/encyclopedie/personnage/wd/120185'],V=['Vikidia','https://fr.vikidia.org/wiki/Fran%C3%A7ois_Ier_de_France'],S=['Dict. historique de la Suisse','https://hls-dhs-dss.ch/fr/articles/029215'];
+const roi=[
+[1494,'12 septembre 1494','Naissance à Cognac','Vie',45.695,-0.329,'ville','Fils de Charles d’Angoulême et de Louise de Savoie.',[S,['World History',W]]],
+[1515,'25 janvier 1515','Sacre à Reims','Vie',49.2539,4.0342,'cathédrale','Roi depuis le 1er janvier, il est sacré à 20 ans.',[['World History',W],['Geneawiki','https://fr.geneawiki.com/wiki/Fran%C3%A7ois_Ier_de_France']]],
+[1515,'13–14 septembre 1515','Victoire de Marignan','Vie',45.358,9.324,'commune','Victoire sur les Suisses près de Milan.',[L1,['Hérodote',H+'Le_dernier_roi_chevalier-synthese-198.php']]],
+[1525,'1525','Capturé à Pavie','Vie',45.185,9.158,'ville','Défaite face aux troupes de Charles Quint.',[L1,V]],
+[1526,'1526','Traité de Madrid','Vie',40.417,-3.704,'ville','Libéré après avoir signé, il rejette ensuite le traité.',[L1,V]],
+[1547,'31 mars 1547','Mort à Rambouillet','Vie',48.644,1.831,'château','Son fils Henri II lui succède.',[S,['Geneawiki','https://fr.geneawiki.com/wiki/Fran%C3%A7ois_Ier_de_France']]]
+];
+// Toponymes : [ancien, actuel, recoupé dans cette version]
+const topo=[['rue de Béthisy','rue de Rivoli',1],['place Royale','place des Vosges',1],['hôtel des Tournelles','secteur de la place des Vosges',1],['place Louis XV','place de la Concorde',1],['place de Grève','place de l’Hôtel-de-Ville',0],['Marignan','Melegnano',0]];
+
+const $=id=>document.getElementById(id);
+const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const map=L.map('carte').setView([48.857,2.34],13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+const ign=(layer,format,z)=>L.tileLayer(`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&LAYER=${layer}&FORMAT=${format}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`,{attribution:'© IGN',maxNativeZoom:z,maxZoom:19});
+const calques={cassini:ign('BNF-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI','image/png',14),em:ign('GEOGRAPHICALGRIDSYSTEMS.ETATMAJOR40','image/jpeg',15),ortho:ign('ORTHOIMAGERY.ORTHOPHOTOS','image/jpeg',19)};
+let actif,mode='p';const groupe=L.layerGroup().addTo(map);
+
+function calque(){if(actif)map.removeLayer(actif);actif=calques[$('cq').value];if(actif)actif.addTo(map).setOpacity($('op').value/100)}
+function rendre(cadrer){
+  const data=mode==='p'?paris:roi,q=norm($('q').value.trim()),th=$('th').value,max=+$('t').value;
+  const alias=q?topo.filter(t=>norm(t[0]+' '+t[1]).includes(q)).flatMap(t=>[norm(t[0]),norm(t[1])]):[];
+  const vus=data.filter(e=>e[0]<=max&&(!th||e[3]===th)&&(!q||[q,...alias].some(a=>norm(e[2]+' '+e[7]).includes(a))));
+  $('an').textContent=max;groupe.clearLayers();$('liste').innerHTML=vus.length?'':'<p>Aucune fiche. Élargissez la date ou effacez la recherche.</p>';
+  vus.forEach(e=>{
+    const m=L.circleMarker([e[4],e[5]],{radius:10,color:'#fff',weight:3,fillColor:mode==='p'?'#17356b':'#2f6b4f',fillOpacity:1}).bindPopup(`<b>${e[2]}</b><br>${e[1]}`).addTo(groupe);
+    const a=document.createElement('article');
+    a.innerHTML=`<h2 tabindex="0">${e[2]}</h2><small>${e[1]}. Localisation : ${e[6]}.</small><p>${e[7]}</p><small>Sources : ${e[8].map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>`).join(', ')}</small>`;
+    const h=a.querySelector('h2');h.onclick=()=>{map.setView([e[4],e[5]],16);m.openPopup();if(innerWidth<760)$('carte').scrollIntoView()};
+    h.onkeydown=k=>{if(k.key==='Enter')h.click()};
+    $('liste').append(a);
+  });
+  if(mode==='f'&&vus.length>1)L.polyline(vus.map(e=>[e[4],e[5]]),{color:'#2f6b4f',dashArray:'6 6'}).addTo(groupe).bindTooltip('Ordre chronologique, pas le trajet réel');
+  if(cadrer&&vus.length)map.fitBounds(vus.map(e=>[e[4],e[5]]),{padding:[30,30],maxZoom:14});
+}
+function choisir(m){
+  mode=m;const d=m==='p'?paris:roi;
+  $('bp').setAttribute('aria-pressed',m==='p');$('bf').setAttribute('aria-pressed',m==='f');
+  $('th').innerHTML='<option value="">Tous</option>'+[...new Set(d.map(e=>e[3]))].map(t=>`<option>${t}</option>`).join('');
+  Object.assign($('t'),{min:m==='p'?1453:1494,max:m==='p'?1789:1547});$('t').value=$('t').max;$('q').value='';
+  rendre(true);
+}
+$('topo').innerHTML='<ul>'+topo.map(t=>`<li>${t[0]} → ${t[1]}${t[2]?'':' (à vérifier)'}</li>`).join('')+'</ul>';
+$('bp').onclick=()=>choisir('p');$('bf').onclick=()=>choisir('f');
+['q','th','t'].forEach(i=>$(i).oninput=()=>rendre());
+$('cq').onchange=calque;$('op').oninput=()=>actif&&actif.setOpacity($('op').value/100);
+choisir('p');
+</script>
+</body>
+</html>
